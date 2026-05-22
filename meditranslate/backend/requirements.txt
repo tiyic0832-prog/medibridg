@@ -1,0 +1,9 @@
+fastapi==0.123.5
+uvicorn==0.38.0
+anthropic==0.84.0
+openai==2.2.0
+gtts==2.5.4
+python-dotenv==1.1.1
+requests==2.32.4
+langdetect
+pydub

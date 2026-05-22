@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Spanish → English Test</title>
+<style>
+  body { font-family: Arial, sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; background: #f9fafb; }
+  h2 { color: #111827; }
+  button { padding: 12px 24px; font-size: 15px; border-radius: 10px; border: none; cursor: pointer; margin: 6px; font-weight: bold; }
+  .speak-btn { background: #2563eb; color: white; }
+  .record-btn { background: #059669; color: white; }
+  .stop-btn   { background: #ef4444; color: white; }
+  #log { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 20px; min-height: 150px; font-size: 13px; }
+  .entry { border-bottom: 1px solid #f3f4f6; padding: 8px 0; }
+  .label { font-weight: bold; color: #6b7280; font-size: 11px; text-transform: uppercase; }
+  .text  { color: #111827; margin-top: 2px; }
+  .translated { color: #059669; margin-top: 2px; }
+  #status { padding: 6px 14px; border-radius: 20px; display: inline-block; font-weight: bold; font-size: 12px; margin: 8px 0; background: #f0fdf4; color: #166534; border: 1px solid #86efac; }
+</style>
+</head>
+<body>
+
+<h2>🧪 Spanish ↔ English Test</h2>
+<p style="color:#6b7280; font-size:13px;">Step 1: Click a Spanish line to speak it. Step 2: Record mic. Step 3: See translation.</p>
+
+<div id="status">Ready</div>
+
+<hr>
+<p><strong>Patient lines (Spanish) — click to speak:</strong></p>
+
+<button class="speak-btn" onclick="speak('Tengo dolor de cabeza desde ayer')">1. Tengo dolor de cabeza</button><br>
+<button class="speak-btn" onclick="speak('Es en el lado derecho, muy fuerte')">2. Es en el lado derecho</button><br>
+<button class="speak-btn" onclick="speak('Sí, tengo un poco de náuseas')">3. Tengo náuseas</button><br>
+<button class="speak-btn" onclick="speak('No doctor, no tengo fiebre')">4. No tengo fiebre</button><br>
+<button class="speak-btn" onclick="speak('Gracias doctor, ¿por cuántos días tomo la medicina?')">5. Gracias doctor</button><br>
+
+<hr>
+<p><strong>Or record your own voice:</strong></p>
+<button class="record-btn" id="recBtn" onclick="startRec()">🎙️ Start Recording</button>
+<button class="stop-btn"   id="stopBtn" onclick="stopRec()" style="display:none">⏹ Stop & Translate</button>
+
+<div id="log">Results will appear here...</div>
+
+<script>
+let mediaRecorder, chunks = [], stream;
+
+function setStatus(msg, color='green') {
+  const s = document.getElementById('status');
+  s.textContent = msg;
+  s.style.background = color === 'green' ? '#f0fdf4' : color === 'red' ? '#fef2f2' : '#fef3c7';
+  s.style.color = color === 'green' ? '#166534' : color === 'red' ? '#991b1b' : '#92400e';
+  s.style.border = `1px solid ${color === 'green' ? '#86efac' : color === 'red' ? '#fca5a5' : '#fbbf24'}`;
+}
+
+function log(html) {
+  const d = document.getElementById('log');
+  if (d.textContent === 'Results will appear here...') d.innerHTML = '';
+  d.innerHTML += `<div class="entry">${html}</div>`;
+}
+
+// Speak Spanish text through speakers
+function speak(text) {
+  speechSynthesis.cancel();
+  const msg = new SpeechSynthesisUtterance(text);
+  msg.lang = 'es-ES';
+  msg.rate = 0.85;
+  setStatus(`🔊 Speaking: "${text}"`, 'yellow');
+  msg.onend = () => setStatus('Done speaking — now record mic', 'green');
+  speechSynthesis.speak(msg);
+  log(`<div class="label">Spoken (Spanish)</div><div class="text">${text}</div>`);
+}
+
+// Record mic and send to backend
+async function startRec() {
+  stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+  chunks = [];
+  mediaRecorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+  mediaRecorder.start(100);
+  document.getElementById('recBtn').style.display = 'none';
+  document.getElementById('stopBtn').style.display = 'inline-block';
+  setStatus('🔴 Recording...', 'red');
+}
+
+async function stopRec() {
+  document.getElementById('stopBtn').style.display = 'none';
+  document.getElementById('recBtn').style.display = 'inline-block';
+  setStatus('⏳ Translating...', 'yellow');
+
+  await new Promise(r => { mediaRecorder.onstop = r; mediaRecorder.stop(); });
+  stream.getTracks().forEach(t => t.stop());
+
+  const blob = new Blob(chunks, { type: 'audio/webm' });
+  log(`<div class="label">Audio size</div><div class="text">${(blob.size/1024).toFixed(1)} KB</div>`);
+
+  const base64 = await new Promise(r => {
+    const reader = new FileReader();
+    reader.onloadend = () => r(reader.result.split(',')[1]);
+    reader.readAsDataURL(blob);
+  });
+
+  try {
+    const res = await fetch('http://localhost:8000/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        audio_base64: base64,
+        source_lang_code: 'es',
+        source_lang_name: 'Spanish',
+        target_lang_code: 'en',
+        target_lang_name: 'English',
+        room_id: 'test-room',
+        speaker: 'Patient'
+      })
+    });
+
+    const data = await res.json();
+    if (data.error) {
+      log(`<div class="label" style="color:red">Error</div><div class="text">${data.error}</div>`);
+      setStatus('❌ ' + data.error, 'red');
+    } else {
+      log(`
+        <div class="label">Transcript (Spanish)</div>
+        <div class="text">${data.transcript}</div>
+        <div class="label" style="color:#059669; margin-top:6px">Translated (English)</div>
+        <div class="translated">${data.translation}</div>
+        <div class="label" style="margin-top:4px">Detected Speaker</div>
+        <div class="text">${data.detected_speaker}</div>
+      `);
+      setStatus('✅ Done!', 'green');
+
+      if (data.audio_base64) {
+        const audio = new Audio('data:audio/mp3;base64,' + data.audio_base64);
+        audio.play();
+      }
+    }
+  } catch(e) {
+    setStatus('❌ Backend not reachable', 'red');
+    log(`<div style="color:red">Error: ${e.message}</div>`);
+  }
+}
+</script>
+</body>
+</html>
