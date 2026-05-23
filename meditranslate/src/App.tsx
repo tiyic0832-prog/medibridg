@@ -26,7 +26,7 @@ export default function App() {
     ).join('\n');
 
     try {
-      const res = await fetch('http://localhost:8000/generate-report', {
+      const res = await fetch(`${BACKEND_HTTP}/generate-report`,
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

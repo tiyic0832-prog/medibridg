@@ -1,3 +1,6 @@
+import { BACKEND_HTTP } from "./config";
+
+
 type TranslateParams = {
   audioBase64: string;
   sourceLangCode: string;
@@ -25,7 +28,7 @@ function playBase64Audio(audioBase64: string): void {
 
 export default async function sendAudioForTranslation(params: TranslateParams): Promise<TranslateResponse> {
   try {
-    const res = await fetch('http://localhost:8000/translate', {
+    const res = await fetch(`${BACKEND_HTTP}/translate`,{
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

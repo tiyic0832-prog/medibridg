@@ -1,3 +1,5 @@
+
+import { BACKEND_HTTP } from "../config";
 import { useState, useEffect, useRef } from 'react';
 import { Mic, MicOff, Volume2, VolumeX, PhoneOff } from 'lucide-react';
 import type { SessionConfig, TranscriptEntry } from '../types';
@@ -190,7 +192,7 @@ const roomId = useRef(crypto.randomUUID());
       try {
         const base64 = await blobToBase64(blob);
         const res = await fetchWithTimeout(
-          'http://localhost:8000/translate',
+          `${BACKEND_HTTP}/translate`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

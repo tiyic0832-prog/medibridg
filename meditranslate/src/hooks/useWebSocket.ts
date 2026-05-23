@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-
+import { BACKEND_WS } from "./config";
 type TranslationMessage = {
   type: 'translation';
   transcript: string;
@@ -39,7 +39,7 @@ export function useWebSocket() {
 
   const connect = useCallback((roomId: string) => {
     disconnect();
-    const url = `ws://localhost:8000/ws/${encodeURIComponent(roomId)}`;
+    const url = `${BACKEND_WS}/${encodeURIComponent(roomId)}`;
     const ws = new WebSocket(url);
     wsRef.current = ws;
 
